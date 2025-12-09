@@ -1,0 +1,167 @@
+import subprocess
+import sys
+from fpdf import FPDF
+from datetime import datetime
+import os
+
+# List of your modules with their class names
+modules = [
+    ("1. Auth Login Automation", "Auth", "ForesightUserLoginAutomation"),
+    ("2. Sidebar Profile Automation", "Side_bar", "ForesightAddProfileAutomation"),
+    ("3. Create Playlist Automation", "Create_playlist", "ForesightCreatePlaylistAutomation"),
+    ("4. Playlist Feature Automation", "playlist", "ForesightNewFeatureAutomation"),
+    ("5. Logs Automation", "logs", "ForesightLogsAutomation"),
+    ("6. Scheduler Logs Automation", "Schedular_Logs", "ForesightAddProfileAutomation"),
+    ("7. Home Dropdown Automation", "Home_Screen", "ForesightDropdownAutomation"),
+    ("8. Main Playlist Automation", "main_screen", "ForesightPlaylistAutomation"),
+    ("9. Grid Playlist Automation", "grid", "ForesightPlaylistStable"),
+    ("10. Vision ChatGPT Automation", "vision_chatgpt", "ForesightBaseFeature")
+]
+
+def run_single_module(module_name, module_file, class_name):
+    """Run a single module using subprocess to capture ALL output"""
+    print(f"\n🚀 Running {module_name}...")
+    
+    # Create the Python code to run
+    python_code = f"""
+import sys
+sys.path.insert(0, '.')
+from {module_file} import {class_name}
+
+try:
+    instance = {class_name}()
+    instance.run()
+except Exception as e:
+    print(f"Error running {module_name}: {{e}}")
+    import traceback
+    traceback.print_exc()
+"""
+    
+    # Run the module
+    result = subprocess.run(
+        [sys.executable, "-c", python_code],
+        capture_output=True,
+        text=True,
+        encoding='utf-8'
+    )
+    
+    # Combine stdout and stderr
+    output = result.stdout + result.stderr
+    
+    print(f"📝 Captured {len(output)} characters")
+    
+    # Print first few lines
+    if output.strip():
+        lines = output.strip().split('\n')
+        print(f"First {min(3, len(lines))} lines:")
+        for line in lines[:3]:
+            print(f"  {line}")
+        if len(lines) > 3:
+            print(f"  ... and {len(lines)-3} more lines")
+    else:
+        print("⚠️  No output captured")
+    
+    return output
+
+def main():
+    print("=" * 70)
+    print("FORESIGHT AUTOMATION TEST SUITE")
+    print("=" * 70)
+    print("\n")
+    
+    # Create output directory
+    output_dir = "test_reports"
+    os.makedirs(output_dir, exist_ok=True)
+    
+    # Run all modules
+    all_outputs = []
+    
+    for module_name, module_file, class_name in modules:
+        output = run_single_module(module_name, module_file, class_name)
+        all_outputs.append((module_name, output))
+        print()
+    
+    # Create PDF
+    print("\n" + "=" * 70)
+    print("CREATING PDF REPORT")
+    print("=" * 70)
+    
+    pdf = FPDF()
+    
+    # Cover page
+    pdf.add_page()
+    pdf.set_font('Arial', 'B', 28)
+    pdf.cell(0, 40, 'FORESIGHT', 0, 1, 'C')
+    pdf.set_font('Arial', 'B', 22)
+    pdf.cell(0, 20, 'Automation Test Report', 0, 1, 'C')
+    pdf.ln(20)
+    
+    pdf.set_font('Arial', '', 14)
+    pdf.cell(0, 10, f'Date: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}', 0, 1, 'C')
+    pdf.cell(0, 10, f'Tests: {len(modules)} modules', 0, 1, 'C')
+    
+    total_chars = sum(len(o) for _, o in all_outputs)
+    pdf.cell(0, 10, f'Output: {total_chars:,} total characters', 0, 1, 'C')
+    
+    # Table of contents
+    pdf.add_page()
+    pdf.set_font('Arial', 'B', 20)
+    pdf.cell(0, 20, 'Table of Contents', 0, 1)
+    pdf.ln(10)
+    
+    pdf.set_font('Arial', '', 12)
+    for idx, (name, output) in enumerate(all_outputs, 1):
+        pdf.cell(0, 8, f'{idx}. {name} ({len(output):,} chars)', 0, 1)
+    
+    # Add each module's output
+    for module_name, output in all_outputs:
+        if output.strip():
+            pdf.add_page()
+            
+            # Header
+            pdf.set_font('Arial', 'B', 18)
+            pdf.cell(0, 15, module_name, 0, 1)
+            pdf.ln(5)
+            
+            # Separator
+            pdf.set_draw_color(200, 200, 200)
+            pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+            pdf.ln(5)
+            
+            # Content
+            pdf.set_font('Courier', '', 8)
+            clean_output = ''.join(c if ord(c) < 128 else '?' for c in output)
+            pdf.multi_cell(0, 4, clean_output)
+    
+    # Save PDF
+    pdf_file = f"{output_dir}/Foresight_Test_Report.pdf"
+    pdf.output(pdf_file)
+    
+    print(f"\n✅ REPORT GENERATED:")
+    print(f"   📄 PDF: {pdf_file}")
+    print(f"   📊 Modules: {len(modules)}")
+    print(f"   📝 Total characters: {total_chars:,}")
+    
+    # Save text file too
+    text_file = f"{output_dir}/All_Outputs.txt"
+    with open(text_file, "w", encoding="utf-8") as f:
+        for module_name, output in all_outputs:
+            f.write(f"\n{'='*70}\n")
+            f.write(f"{module_name}\n")
+            f.write(f"{'='*70}\n\n")
+            f.write(output)
+    
+    print(f"   📝 Text backup: {text_file}")
+    
+    # Save individual text files
+    for module_name, output in all_outputs:
+        if output.strip():
+            individual_file = f"{output_dir}/{module_name.replace('. ', '_').replace(' ', '_')}.txt"
+            with open(individual_file, "w", encoding="utf-8") as f:
+                f.write(output)
+    
+    print(f"   📁 Individual files saved in: {output_dir}/")
+
+if __name__ == "__main__":
+    # main()
+    
